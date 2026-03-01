@@ -1,0 +1,12 @@
+services:
+  tts:
+    build: .
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    environment:
+      HF_HOME: /workspace/.cache/huggingface
+      XDG_CACHE_HOME: /workspace/.cache
+      TORCH_HOME: /workspace/.cache/torch
+      TTS_OUTPUT_DIR: /workspace/out
+      QWEN3_TTS_DEVICE: cpu

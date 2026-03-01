@@ -1,0 +1,5 @@
+out/
+.cache/
+**/bin/
+**/obj/
+**/__pycache__/
