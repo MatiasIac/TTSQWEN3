@@ -10,7 +10,7 @@ internal static class Program
         Wav
     }
 
-    private sealed record CliOptions(string? OutputName, OutputFormat Format, bool UseOnnx);
+    private sealed record CliOptions(string? OutputName, OutputFormat Format, bool UseOnnx, string? Voice, string? Instruct);
 
     private static int Main(string[] args)
     {
@@ -41,7 +41,7 @@ internal static class Program
             var outputPath = Path.Combine(outputDir, outputName);
 
             var scriptPath = FindScriptPath(repoRoot);
-            RunPython(scriptPath, text, outputPath, options.Format, options.UseOnnx);
+            RunPython(scriptPath, text, outputPath, options.Format, options.UseOnnx, options.Voice, options.Instruct);
 
             Console.WriteLine($"Saved: {outputPath}");
             return 0;
@@ -57,6 +57,8 @@ internal static class Program
     {
         textParts = new List<string>();
         string? name = null;
+        string? voice = null;
+        string? instruct = null;
         var format = OutputFormat.Mp3;
         var useOnnx = false;
 
@@ -101,6 +103,30 @@ internal static class Program
                 continue;
             }
 
+            if (arg.Equals("-v", StringComparison.OrdinalIgnoreCase) ||
+                arg.Equals("--voice", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 >= args.Length)
+                {
+                    throw new ArgumentException("Missing value for -v/--voice.");
+                }
+
+                voice = args[++i];
+                continue;
+            }
+
+            if (arg.Equals("-i", StringComparison.OrdinalIgnoreCase) ||
+                arg.Equals("--instruct", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 >= args.Length)
+                {
+                    throw new ArgumentException("Missing value for -i/--instruct.");
+                }
+
+                instruct = args[++i];
+                continue;
+            }
+
             if (arg.Equals("--onnx", StringComparison.OrdinalIgnoreCase))
             {
                 useOnnx = true;
@@ -110,7 +136,7 @@ internal static class Program
             textParts.Add(arg);
         }
 
-        return new CliOptions(name, format, useOnnx);
+        return new CliOptions(name, format, useOnnx, voice, instruct);
     }
 
     private static string ResolveOutputName(string? name, OutputFormat format)
@@ -184,7 +210,14 @@ internal static class Program
         return script;
     }
 
-    private static void RunPython(string scriptPath, string text, string outputPath, OutputFormat format, bool useOnnx)
+    private static void RunPython(
+        string scriptPath,
+        string text,
+        string outputPath,
+        OutputFormat format,
+        bool useOnnx,
+        string? voice,
+        string? instruct)
     {
         var pythonExe = Environment.GetEnvironmentVariable("PYTHON_EXE") ?? "python3";
         var formatArg = format == OutputFormat.Mp3 ? "mp3" : "wav";
@@ -204,6 +237,18 @@ internal static class Program
         psi.ArgumentList.Add(outputPath);
         psi.ArgumentList.Add("--format");
         psi.ArgumentList.Add(formatArg);
+        if (!string.IsNullOrWhiteSpace(voice))
+        {
+            psi.ArgumentList.Add("--voice");
+            psi.ArgumentList.Add(voice.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(instruct))
+        {
+            psi.ArgumentList.Add("--instruct");
+            psi.ArgumentList.Add(instruct.Trim());
+        }
+
         if (useOnnx)
         {
             psi.ArgumentList.Add("--onnx");
@@ -246,6 +291,8 @@ internal static class Program
         Console.WriteLine("Options:");
         Console.WriteLine("  -f, --format MP3|WAV   Output format (default: MP3)");
         Console.WriteLine("  -n, --name <name>      Output file name (without extension)");
+        Console.WriteLine("  -v, --voice <voice>    Override the speaker/voice");
+        Console.WriteLine("  -i, --instruct <text>  Override the style instruction");
         Console.WriteLine("  --onnx                 Use ONNX pipeline if configured");
     }
 }
